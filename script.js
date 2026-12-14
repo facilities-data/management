@@ -2281,7 +2281,9 @@ function getSafetyReportRows() {
 }
 
 function downloadReport(title, rows, fileName) {
-    const columns = Object.keys(rows[0] || { Record: "" });
+    const excludedColumns = new Set(["user_id", "created_at", "updated_at"]);
+    const columns = Object.keys(rows[0] || { Record: "" })
+        .filter(column => !excludedColumns.has(column.toLowerCase()));
     const isSafetyReport = fileName === "safety-equipment";
 
     const header = isSafetyReport
