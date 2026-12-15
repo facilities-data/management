@@ -98,52 +98,65 @@
         detecting = true;
 
         try {
-            // Keep a wide quiet margin around linear labels such as Code 128.
-            const sourceX = Math.round(video.videoWidth * 0.02);
-            const sourceY = Math.round(video.videoHeight * 0.20);
-            const sourceWidth = Math.round(video.videoWidth * 0.96);
-            const sourceHeight = Math.round(video.videoHeight * 0.60);
+            // Try the full camera frame first so the label can be positioned
+            // anywhere in view, then retry a wide crop with enhanced contrast.
+            let results = [];
+            let code = "";
+            try {
+                results = await detector.detect(video);
+                code = results.find(result => result.rawValue)?.rawValue || "";
+            } catch (frameError) {
+                // Continue with the canvas-based passes if this browser cannot
+                // decode a video element directly.
+            }
 
-            if (sourceWidth && sourceHeight) {
-                canvas.width = sourceWidth;
-                canvas.height = sourceHeight;
-                context.drawImage(
-                    video,
-                    sourceX,
-                    sourceY,
-                    sourceWidth,
-                    sourceHeight,
-                    0,
-                    0,
-                    sourceWidth,
-                    sourceHeight
-                );
+            if (!code) {
+                // Keep the barcode and its horizontal quiet margins in the crop.
+                const sourceX = Math.round(video.videoWidth * 0.02);
+                const sourceY = Math.round(video.videoHeight * 0.20);
+                const sourceWidth = Math.round(video.videoWidth * 0.96);
+                const sourceHeight = Math.round(video.videoHeight * 0.60);
 
-                let results = await detector.detect(canvas);
-                let code = results.find(result => result.rawValue)?.rawValue;
-
-                // A contrast-enhanced, enlarged pass helps with faint or slightly
-                // soft printed labels without scanning outside the marked pane.
-                if (!code) {
-                    enhancedCanvas.width = sourceWidth * 2;
-                    enhancedCanvas.height = sourceHeight * 2;
-                    enhancedContext.filter = "grayscale(1) contrast(1.6) brightness(1.1)";
-                    enhancedContext.drawImage(
-                        canvas,
+                if (sourceWidth && sourceHeight) {
+                    canvas.width = sourceWidth;
+                    canvas.height = sourceHeight;
+                    context.drawImage(
+                        video,
+                        sourceX,
+                        sourceY,
+                        sourceWidth,
+                        sourceHeight,
                         0,
                         0,
-                        enhancedCanvas.width,
-                        enhancedCanvas.height
+                        sourceWidth,
+                        sourceHeight
                     );
-                    enhancedContext.filter = "none";
-                    results = await detector.detect(enhancedCanvas);
-                    code = results.find(result => result.rawValue)?.rawValue;
-                }
 
-                if (code) {
-                    showDetectedCode(code);
-                    return;
+                    results = await detector.detect(canvas);
+                    code = results.find(result => result.rawValue)?.rawValue || "";
+
+                    // Enlargement and contrast can help with faint or soft labels.
+                    if (!code) {
+                        enhancedCanvas.width = sourceWidth * 2;
+                        enhancedCanvas.height = sourceHeight * 2;
+                        enhancedContext.filter = "grayscale(1) contrast(1.6) brightness(1.1)";
+                        enhancedContext.drawImage(
+                            canvas,
+                            0,
+                            0,
+                            enhancedCanvas.width,
+                            enhancedCanvas.height
+                        );
+                        enhancedContext.filter = "none";
+                        results = await detector.detect(enhancedCanvas);
+                        code = results.find(result => result.rawValue)?.rawValue || "";
+                    }
                 }
+            }
+
+            if (code) {
+                showDetectedCode(code);
+                return;
             }
         } catch (scanError) {
             console.warn("Barcode scan frame could not be decoded:", scanError);
