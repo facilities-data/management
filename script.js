@@ -766,6 +766,13 @@ function setupNavigation() {
             item.onclick = event => {
                 event.stopPropagation();
 
+                const facilitiesMenu = document.querySelector(".has-submenu");
+                const facilitiesSubmenu = facilitiesMenu?.querySelector(".submenu");
+                if (!item.closest(".submenu")) {
+                    facilitiesSubmenu?.classList.add("is-hidden");
+                    facilitiesMenu?.classList.remove("active");
+                }
+
                 document
                     .querySelectorAll(".sidebar-menu [data-target], .view-section")
                     .forEach(element => element.classList.remove("active"));
