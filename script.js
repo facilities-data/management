@@ -1558,16 +1558,24 @@ function getLatestSafetyInspection(item) {
             status: activity?.status || "",
             remarks: activity?.remarks || ""
         }))
-        .filter(entry => entry.inspected)
-        .sort((a, b) => a.inspected.localeCompare(b.inspected));
+        .filter(entry => entry.inspected);
 
-    if (entries.length) {
-        return entries[entries.length - 1];
+    // Include the record's current inspection fields even if monthly history
+    // exists but was not saved with the same date (older records/imports).
+    const savedDate = String(item?.inspected || "").slice(0, 10);
+    if (savedDate && !entries.some(entry => entry.inspected === savedDate)) {
+        entries.push({
+            month: getInspectionMonthValue(item?.inspection_month) || savedDate.slice(0, 7),
+            inspected: savedDate,
+            status: item?.status || "",
+            remarks: item?.remarks || ""
+        });
     }
 
-    return {
+    entries.sort((a, b) => a.inspected.localeCompare(b.inspected));
+    return entries[entries.length - 1] || {
         month: getInspectionMonthValue(item?.inspection_month),
-        inspected: String(item?.inspected || "").slice(0, 10),
+        inspected: "",
         status: item?.status || "",
         remarks: item?.remarks || ""
     };
